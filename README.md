@@ -372,7 +372,7 @@ parte do cliente, sem Administrador:
 ```powershell
 .\Setup.ps1 -Privacy                                   # padrão + todos os peers conhecidos
 .\scripts\Enable-PrivacyMode.ps1 -WhatIf               # simula
-.\scripts\Enable-PrivacyMode.ps1 -PeerId 123456789     # só um peer
+.\scripts\Enable-PrivacyMode.ps1 -PeerId '123 456 789' # só um peer, com ou sem espaços
 .\scripts\Enable-PrivacyMode.ps1 -Disable              # desliga padrão e peers
 ```
 

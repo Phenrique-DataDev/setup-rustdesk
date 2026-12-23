@@ -37,6 +37,7 @@
 
 .PARAMETER PeerId
     Mexe so neste peer (o nome do peers\<id>.toml) em vez de aplicar o padrao.
+    Aceita o ID com espacos, como o RustDesk mostra; entre aspas nesse caso.
 
 .PARAMETER SetDefault
     Com -PeerId, grava tambem o padrao para peers novos.
@@ -51,11 +52,13 @@
     .\Enable-PrivacyMode.ps1 -WhatIf
     .\Enable-PrivacyMode.ps1
     .\Enable-PrivacyMode.ps1 -PeerId 123456789
+    .\Enable-PrivacyMode.ps1 -PeerId '123 456 789'
     .\Enable-PrivacyMode.ps1 -Disable
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [ValidatePattern('^[A-Za-z0-9_.@-]+$')][string]$PeerId,
+    # Exige um caractere que nao seja espaco: ID vazio cairia em "todos os peers".
+    [ValidatePattern('^\s*[A-Za-z0-9_.@-][A-Za-z0-9_.@\s-]*$')][string]$PeerId,
     [switch]$SetDefault,
     [switch]$Disable,
     [switch]$Force
@@ -69,6 +72,10 @@ Import-Module (Join-Path $PSScriptRoot '..\lib\RustDeskToml.psm1') -Force
 # monitor virtual. Host que nao tem esta chave cai no padrao dele
 # (privacy_mode.rs, get_supported_impl), entao ela e segura para qualquer peer.
 $implKey = 'privacy_mode_impl_exclude_from_capture'
+
+# O RustDesk mostra "123 456 789"; o arquivo do peer e 123456789.toml. Sem o
+# parametro nao reatribui: o ValidatePattern vale tambem aqui e recusa vazio.
+if ($PeerId) { $PeerId = $PeerId -replace '\s', '' }
 
 $cfgDir    = Join-Path $env:APPDATA 'RustDesk\config'
 $peersDir  = Join-Path $cfgDir 'peers'
