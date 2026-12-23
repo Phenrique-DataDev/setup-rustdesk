@@ -911,6 +911,38 @@ It 'Enable-PrivacyMode -PeerId nao mexe nos outros peers nem no padrao' {
     } finally { Remove-Item $raiz -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# O RustDesk mostra o ID agrupado ("123 456 789") e o arquivo do peer nao tem
+# espaco. O NBSP entra quando o ID vem colado de pagina ou chat.
+It 'Enable-PrivacyMode -PeerId aceita o ID com espacos, como o RustDesk mostra' {
+    foreach ($id in '123 456 789', ' 123456789 ', "123$([char]0xA0)456$([char]0xA0)789") {
+        $raiz = New-FakeAppData -PeerIds @('123456789', '222')
+        try {
+            Invoke-ComAppData $raiz { & $scriptPrivacy -PeerId $id }
+            $peers = Join-Path $raiz 'RustDesk\config\peers'
+            Assert-Equal 'true'  (Get-TomlOption -Path (Join-Path $peers '123456789.toml') -Key 'privacy_mode') "id '$id'"
+            Assert-Equal 'false' (Get-TomlOption -Path (Join-Path $peers '222.toml') -Key 'privacy_mode') "id '$id'"
+        } finally { Remove-Item $raiz -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# Sem -PeerId o script mexe em TODOS os peers: um ID que vira vazio ao perder os
+# espacos nao pode cair nesse caminho.
+It 'Enable-PrivacyMode -PeerId vazio ou invalido falha sem gravar nada' {
+    foreach ($id in '', ' ', "`t", '..\222', '123/456', '123 * 789') {
+        $raiz = New-FakeAppData -PeerIds @('111', '222')
+        try {
+            $falhou = $false
+            try { Invoke-ComAppData $raiz { & $scriptPrivacy -PeerId $id -SetDefault } } catch { $falhou = $true }
+            Assert-True $falhou "aceitou o id '$id'"
+            $cfg = Join-Path $raiz 'RustDesk\config'
+            foreach ($p in '111', '222') {
+                Assert-Equal 'false' (Get-TomlOption -Path (Join-Path $cfg "peers\$p.toml") -Key 'privacy_mode') "id '$id'"
+            }
+            Assert-True (-not (Test-Path -LiteralPath (Join-Path $cfg 'RustDesk_default.toml'))) "id '$id' gravou o padrao"
+        } finally { Remove-Item $raiz -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 It 'Enable-PrivacyMode -Disable desliga o padrao e os peers' {
     $raiz = New-FakeAppData -PeerIds @('111')
     try {
